@@ -1,5 +1,7 @@
 import { Router } from "express";
-import { sendRegistrationToTelegram } from "../services/telegram.js";
+import { randomUUID } from "node:crypto";
+import { pool } from "../db/pool.js";
+import { deliverOutboxItem } from "../services/notificationOutbox.js";
 
 const router = Router();
 
@@ -105,43 +107,56 @@ router.post("/", async (req, res) => {
     });
   }
 
+  const connection = await pool.getConnection();
+  const inquiryId = randomUUID();
+  const notificationId = randomUUID();
   try {
-    await sendRegistrationToTelegram(sanitized);
+    await connection.beginTransaction();
+    await connection.execute(
+      `INSERT INTO registration_inquiries
+        (id, full_name, phone, email, gender, age, city, course, level, schedule)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        inquiryId,
+        sanitized.fullName,
+        sanitized.phone,
+        sanitized.email,
+        sanitized.gender,
+        sanitized.age,
+        sanitized.city,
+        sanitized.course,
+        sanitized.level,
+        sanitized.schedule,
+      ],
+    );
+    await connection.execute(
+      `INSERT INTO notification_outbox (id, inquiry_id, channel)
+       VALUES (?, ?, 'telegram')`,
+      [notificationId, inquiryId],
+    );
+    await connection.commit();
 
-    return res.status(200).json({
+    void deliverOutboxItem(notificationId).catch((error) => {
+      console.error("Could not start registration notification delivery", {
+        code: error?.code || "UNKNOWN",
+        errorName: error?.name,
+      });
+    });
+
+    return res.status(201).json({
       success: true,
-      message: "Registration submitted successfully",
+      message: "Registration submitted successfully. We will contact you soon.",
+      data: { id: inquiryId, notificationStatus: "queued" },
     });
   } catch (error) {
-    const telegramDescription =
-      typeof error?.details?.description === "string"
-        ? error.details.description.slice(0, 500)
-        : undefined;
-    const causeCode =
-      typeof error?.cause?.code === "string" ? error.cause.code : undefined;
-
-    console.error("Registration notification delivery failed", {
+    await connection.rollback().catch(() => {});
+    console.error("Registration persistence failed", {
       code: error?.code || "UNKNOWN",
-      upstreamStatus: Number.isInteger(error?.status) ? error.status : undefined,
-      telegramCode: Number.isInteger(error?.details?.error_code)
-        ? error.details.error_code
-        : undefined,
-      description: telegramDescription || error?.message || "Unknown delivery error",
-      causeCode,
-      errorName: typeof error?.name === "string" ? error.name : undefined,
+      errorName: error?.name,
     });
-
-    if (error.code === "TELEGRAM_CONFIG_MISSING") {
-      return res.status(500).json({
-        success: false,
-        message: "Server configuration error",
-      });
-    }
-
-    return res.status(502).json({
-      success: false,
-      message: "Failed to deliver registration notification",
-    });
+    return res.status(500).json({ success: false, message: "Registration could not be saved" });
+  } finally {
+    connection.release();
   }
 });
 

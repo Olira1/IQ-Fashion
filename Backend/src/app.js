@@ -9,6 +9,8 @@ import healthRouter from "./routes/health.js";
 import registerRouter from "./routes/register.js";
 import chatRouter from "./routes/chat.js";
 import authRouter from "./routes/auth.js";
+import portalRouter from "./routes/portal.js";
+import verificationRouter from "./routes/verification.js";
 
 const app = express();
 const env = loadEnv();
@@ -20,6 +22,7 @@ const allowedOrigins = String(env.CORS_ORIGIN || "")
 app.use(helmet());
 app.use(
   cors({
+    credentials: true,
     origin(origin, callback) {
       // Allow non-browser requests (no Origin header).
       if (!origin) {
@@ -50,6 +53,8 @@ app.get("/", (_req, res) => {
 
 app.use("/api/health", healthRouter);
 app.use("/api/v1/auth", authRouter);
+app.use("/api/v1/portal", portalRouter);
+app.use("/api/v1/certificates", verificationRouter);
 app.use("/api/register", registerRouter);
 app.use("/chat", chatRouter);
 
