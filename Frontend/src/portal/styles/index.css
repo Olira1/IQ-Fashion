@@ -194,6 +194,10 @@ button.role-card-bottom:disabled { opacity: .5; cursor: not-allowed; }
 .metric-grid-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .metric-card, .surface-card { border: 1px solid var(--border); border-radius: 6px; background: white; box-shadow: 0 2px 5px rgba(16,27,49,.018); }
 .metric-card { min-height: 118px; padding: 13px 14px 11px; }
+.metric-card-link { display: flex; flex-direction: column; color: inherit; text-decoration: none; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+.metric-card-link:hover { transform: translateY(-2px); border-color: #f5c49c; box-shadow: 0 8px 22px rgba(16, 27, 49, .07); }
+.metric-card-link:focus-visible { outline: 3px solid rgba(244, 119, 22, .36); outline-offset: 3px; }
+.metric-card-link .metric-foot > span:last-child { display: inline-flex; align-items: center; gap: 4px; color: var(--orange-dark); font-weight: 600; }
 .metric-top { display: flex; justify-content: space-between; align-items: center; color: #737d8d; font-size: 11px; font-weight: 500; }
 .metric-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 5px; }
 .metric-icon.orange { color: #e96f13; background: #fff0e2; }

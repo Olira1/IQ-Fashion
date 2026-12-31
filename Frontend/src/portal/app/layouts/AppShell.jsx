@@ -23,7 +23,7 @@ export default function AppShell() {
     const navItems = user.role === 'system_admin'
         ? [['Dashboard', '/system/dashboard'], ['Users', '/system/users'], ['Configuration', '/system/configuration'], ['Audit logs', '/system/audit'], ['Security', '/system/security'], ['Backup & recovery', '/system/backup'], ['My profile', '/system/profile']]
         : user.role === 'admin'
-            ? [['Dashboard', '/center/dashboard'], ['Students', '/center/students'], ['Training programs', '/center/programs'], ['Training completion', '/center/completion'], ['Fee management', '/center/fees'], ['Certificates', '/center/certificates'], ['Verification', '/center/verification'], ['Reports', '/center/reports'], ['Settings & profile', '/center/settings']]
+            ? [['Dashboard', '/center/dashboard'], ['Students', '/center/students'], ['Fee management', '/center/fees'], ['Training completion', '/center/completion'], ['Certificates', '/center/certificates'], ['Training programs', '/center/programs'], ['Verification', '/center/verification'], ['Reports', '/center/reports'], ['Settings & profile', '/center/settings']]
             : [['Dashboard', '/student/dashboard'], ['My profile', '/student/profile'], ['My training', '/student/training'], ['My fees', '/student/fees'], ['My certificates', '/student/certificates']];
     const leave = () => {
         signOut();

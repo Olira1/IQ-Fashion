@@ -113,6 +113,24 @@ router.post("/", async (req, res) => {
       message: "Registration submitted successfully",
     });
   } catch (error) {
+    const telegramDescription =
+      typeof error?.details?.description === "string"
+        ? error.details.description.slice(0, 500)
+        : undefined;
+    const causeCode =
+      typeof error?.cause?.code === "string" ? error.cause.code : undefined;
+
+    console.error("Registration notification delivery failed", {
+      code: error?.code || "UNKNOWN",
+      upstreamStatus: Number.isInteger(error?.status) ? error.status : undefined,
+      telegramCode: Number.isInteger(error?.details?.error_code)
+        ? error.details.error_code
+        : undefined,
+      description: telegramDescription || error?.message || "Unknown delivery error",
+      causeCode,
+      errorName: typeof error?.name === "string" ? error.name : undefined,
+    });
+
     if (error.code === "TELEGRAM_CONFIG_MISSING") {
       return res.status(500).json({
         success: false,
