@@ -6,20 +6,20 @@ import Button from '../ui/Button'
 import video from '../../assets/Video/final.mp4'
 import { cn } from '../../utils/cn'
 
+const navigationLinks = [
+  ['Home', '#hero'],
+  ['Courses', '#courses'],
+  ['Portfolio', '#portfolio'],
+  ['How it Works', '#how-it-works'],
+  ['FAQ', '#faq'],
+  ['Contact', '#contact'],
+]
+
 export default function HeroSection() {
   const heroRef = useRef(null)
   const [isHeaderSolid, setIsHeaderSolid] = useState(false)
   const [activeNavLink, setActiveNavLink] = useState('#hero')
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-
-  const navigationLinks = [
-    ['Home', '#hero'],
-    ['Courses', '#courses'],
-    ['Portfolio', '#portfolio'],
-    ['How it Works', '#how-it-works'],
-    ['FAQ', '#faq'],
-    ['Contact', '#contact'],
-  ]
 
   const toggleMobileMenu = () => setIsMobileMenuOpen((open) => !open)
   const closeMobileMenu = () => setIsMobileMenuOpen(false)

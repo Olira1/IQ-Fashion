@@ -10,7 +10,7 @@ export default function StudentFeesPage() {
     const { data } = useDemoData();
     const [query, setQuery] = useState('');
     const [receipt, setReceipt] = useState(null);
-    const payments = useMemo(() => user ? data.payments.filter((item) => item.studentUserId === user.id && `${item.reference ?? ''} ${item.method} ${item.status}`.toLowerCase().includes(query.toLowerCase().trim())).sort((a, b) => b.paidAt.localeCompare(a.paidAt)) : [], [data.payments, query, user?.id]);
+    const payments = useMemo(() => user ? data.payments.filter((item) => item.studentUserId === user.id && `${item.reference ?? ''} ${item.method} ${item.status}`.toLowerCase().includes(query.toLowerCase().trim())).sort((a, b) => b.paidAt.localeCompare(a.paidAt)) : [], [data.payments, query, user]);
     if (!user)
         return null;
     const enrollments = data.enrollments.filter((item) => item.studentUserId === user.id);

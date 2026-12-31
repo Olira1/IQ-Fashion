@@ -7,12 +7,12 @@ import { appendSystemAudit, formatDate, initials } from './systemAdminUtils';
 export default function SystemProfilePage() {
     const { user } = useAuth();
     const { data, updateData } = useDemoData();
+    const [profileNotice, setProfileNotice] = useState('');
+    const [passwordNotice, setPasswordNotice] = useState('');
+    const [photo, setPhoto] = useState(user?.profileImageDataUrl);
     if (!user)
         return null;
     const currentUser = user;
-    const [profileNotice, setProfileNotice] = useState('');
-    const [passwordNotice, setPasswordNotice] = useState('');
-    const [photo, setPhoto] = useState(currentUser?.profileImageDataUrl);
     function onPhotoChange(event) {
         const file = event.target.files?.[0];
         if (!file)

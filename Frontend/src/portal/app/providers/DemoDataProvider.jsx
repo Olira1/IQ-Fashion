@@ -47,6 +47,7 @@ export function DemoDataProvider({ children }) {
     const value = useMemo(() => ({ data, scopedData, scopeYear, scopeBatch, scopeAdminId, availableFashionAdmins, availableYears, availableBatches, setScopeYear, setScopeBatch, setScopeAdminId, recovered, updateData, resetData }), [data, scopedData, scopeYear, scopeBatch, scopeAdminId, availableFashionAdmins, availableYears, availableBatches, recovered, updateData, resetData]);
     return <DemoDataContext.Provider value={value}>{children}</DemoDataContext.Provider>;
 }
+// eslint-disable-next-line react-refresh/only-export-components
 export function useDemoData() {
     const value = useContext(DemoDataContext);
     if (!value)

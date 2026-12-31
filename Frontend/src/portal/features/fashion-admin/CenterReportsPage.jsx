@@ -1,5 +1,5 @@
 import { ArrowDownToLine, BarChart3, FileText, Printer, RefreshCw, UsersRound } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useDemoData } from '../../app/providers/DemoDataProvider';
 import { getEnrollmentFinance, getFinancialSummary, getMonthlySeries } from '../../services/fashionCenterService';
 import { formatDate } from '../system-admin/systemAdminUtils';
@@ -8,7 +8,7 @@ export default function CenterReportsPage() {
     const { scopedData: data } = useDemoData();
     const [kind, setKind] = useState('students');
     const financial = getFinancialSummary(data);
-    const rows = useMemo(() => getReportRows(data, kind), [data, kind]);
+    const rows = getReportRows(data, kind);
     const revenueSeries = getMonthlySeries(data, 'payments');
     const max = Math.max(1, ...revenueSeries);
     function downloadCsv() {

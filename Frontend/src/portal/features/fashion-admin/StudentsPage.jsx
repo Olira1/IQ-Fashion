@@ -17,8 +17,8 @@ export default function StudentsPage() {
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
     const [photo, setPhoto] = useState();
-    const students = scopedData.users.filter((account) => account.role === 'student');
-    const enrollmentsByStudent = useMemo(() => new Map(students.map((student) => [student.id, scopedData.enrollments.filter((enrollment) => enrollment.studentUserId === student.id)])), [scopedData.enrollments, scopedData.users]);
+    const students = useMemo(() => scopedData.users.filter((account) => account.role === 'student'), [scopedData.users]);
+    const enrollmentsByStudent = useMemo(() => new Map(students.map((student) => [student.id, scopedData.enrollments.filter((enrollment) => enrollment.studentUserId === student.id)])), [scopedData.enrollments, students]);
     const filtered = useMemo(() => students.filter((student) => {
         const enrollments = enrollmentsByStudent.get(student.id) ?? [];
         const searchText = `${student.name} ${student.email} ${student.phone ?? ''} ${student.studentId ?? ''}`.toLowerCase();

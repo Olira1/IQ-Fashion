@@ -1,5 +1,4 @@
 import { contactDetails } from '../../data/contact'
-import { socialLinks } from '../../data/navigation'
 import SectionHeading from '../ui/SectionHeading'
 
 const contactIconById = {
@@ -8,13 +7,6 @@ const contactIconById = {
   telegram: 'T',
   email: 'E',
   address: 'A',
-}
-
-const socialIconByLabel = {
-  Instagram: 'I',
-  Facebook: 'F',
-  Telegram: 'T',
-  TikTok: 'K',
 }
 
 export default function ContactSection() {

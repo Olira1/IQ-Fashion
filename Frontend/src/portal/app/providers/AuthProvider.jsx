@@ -10,34 +10,29 @@ function getInitialUser(data) {
 }
 export function AuthProvider({ children }) {
     const { data } = useDemoData();
-    const [user, setUser] = useState(() => getInitialUser(data.users));
+    const [userId, setUserId] = useState(() => getInitialUser(data.users)?.id ?? null);
+    const user = data.users.find((account) => account.id === userId && account.status === 'active') ?? null;
     useEffect(() => {
-        if (!user)
-            return;
-        const refreshed = data.users.find((account) => account.id === user.id && account.status === 'active');
-        if (!refreshed) {
+        if (userId && !user) {
             window.sessionStorage.removeItem(SESSION_KEY);
-            setUser(null);
         }
-        else if (refreshed !== user) {
-            setUser(refreshed);
-        }
-    }, [data.users, user]);
+    }, [user, userId]);
     const signInAs = useCallback((role, userId) => {
         const account = data.users.find((candidate) => candidate.id === userId && candidate.role === role && candidate.status === 'active')
             ?? data.users.find((candidate) => candidate.role === role && candidate.status === 'active');
         if (!account)
             return;
         window.sessionStorage.setItem(SESSION_KEY, account.id);
-        setUser(account);
+        setUserId(account.id);
     }, [data.users]);
     const signOut = useCallback(() => {
         window.sessionStorage.removeItem(SESSION_KEY);
-        setUser(null);
+        setUserId(null);
     }, []);
     const value = useMemo(() => ({ user, signInAs, signOut }), [user, signInAs, signOut]);
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
     const value = useContext(AuthContext);
     if (!value)

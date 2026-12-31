@@ -59,23 +59,25 @@ IQ-Fashion's registration endpoint accepts course registration data and sends a 
      - Fashion Design Admin → `/center/dashboard`
      - Student → `/student/dashboard`
    - Redirect a signed-in user from `/login` or the portal index to the matching role home.
-   - Enforce authorization on the backend as well as hiding/protecting frontend routes.
+   - Protect portal routes in the frontend with role guards. Server-side authorization is deferred with the backend work.
 
-4. **Keep backend work deferred**
+4. **Keep backend work deferred — completed as a scope decision**
    - For this migration, use the source app's browser-only demo sign-in and local-storage data model, with the admin role rename applied.
    - Defer production authentication, authorization enforcement, database persistence, and portal APIs to a future backend phase.
    - Keep IQ-Fashion's existing backend and its registration, chat, and health behavior unchanged during the frontend migration.
 
-5. **Preserve feature coverage**
+5. **Preserve feature coverage — completed**
    - Migrate the System Admin dashboard, user/configuration/audit/security/backup/profile pages.
    - Migrate Fashion Design Admin dashboard, institution/settings, students, training programs/completion, fees, certificates, verification, and reports.
    - Migrate Student dashboard, profile, training, fees, and certificates.
    - Migrate public certificate verification, PDF/QR features, shared app shell, repository/service logic, and supporting utilities, subject to replacing demo persistence for production data.
 
-6. **Verify the integrated app**
-   - Check JavaScript/Vite build and lint output.
-   - Check direct route loads, `/` landing preservation, `/login`, each role's redirect, role-denied routes, refresh behavior, and certificate verification.
-   - Check registration and chat endpoints remain available.
+6. **Verify the integrated app — partially complete**
+   - Production frontend build passes.
+   - ESLint passes with no errors or warnings.
+   - HTTP requests to `/`, `/login`, each role dashboard deep link, and a certificate verification deep link return the Vite SPA shell successfully.
+   - Interactive role selection, denied-role redirects, and certificate verification were not browser-verified because the browser automation host was unavailable and Chrome reported concurrent user input.
+   - Backend files remain unchanged; registration and chat endpoints were not exercised in this frontend pass.
 
 ## Future backend requirement
 
@@ -87,6 +89,7 @@ IQ-Fashion has no existing auth provider, user database, or portal API. The fron
 - The source TypeScript modules were converted to JavaScript/JSX under `Frontend/src/portal`.
 - Added frontend dependencies for routing, PDF generation, and QR generation; the backend was not changed.
 - No production sign-in or persistence is implied by the browser-only demo role selector.
+- Coverage review found all 39 non-landing, non-bootstrap source modules in the JavaScript port, plus the source portal stylesheet. The TypeScript domain file was type-only and was intentionally omitted.
 
 ## Scope note
 

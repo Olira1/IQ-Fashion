@@ -17,7 +17,7 @@ export default function AppShell() {
         setScopeAdminId(user.role === 'admin' ? user.id : 'all');
         setScopeYear('all');
         setScopeBatch('all');
-    }, [setScopeAdminId, setScopeBatch, setScopeYear, user?.id, user?.role]);
+    }, [setScopeAdminId, setScopeBatch, setScopeYear, user, user?.id, user?.role]);
     if (!user)
         return null;
     const navItems = user.role === 'system_admin'

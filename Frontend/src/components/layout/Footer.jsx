@@ -6,8 +6,6 @@ export default function Footer() {
     { label: "FAQ", href: "#faq" },
     { label: "Register", href: "/register" },
   ];
-  const socials = ["IG", "FB", "TG", "WA"];
-
   return (
     <footer className="relative w-full overflow-hidden bg-[#fafafa] pt-10 sm:pt-16">
       {/* 1. Giant Background Text Layer */}

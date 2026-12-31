@@ -20,7 +20,7 @@ export default function TrainingCompletionPage() {
         const searchText = `${student?.name ?? ''} ${student?.studentId ?? ''} ${program?.name ?? ''}`.toLowerCase();
         const matchesStatus = statusFilter === 'all' || (statusFilter === 'review' ? enrollment.status !== 'completed' : enrollment.status === statusFilter);
         return searchText.includes(query.toLowerCase().trim()) && (programFilter === 'all' || enrollment.programId === programFilter) && matchesStatus;
-    }).sort((a, b) => a.expectedCompletionAt.localeCompare(b.expectedCompletionAt)), [scopedData.enrollments, scopedData.programs, scopedData.users, programFilter, query, statusFilter]);
+    }).sort((a, b) => a.expectedCompletionAt.localeCompare(b.expectedCompletionAt)), [data.programs, scopedData.enrollments, scopedData.users, programFilter, query, statusFilter]);
     const completedCount = scopedData.enrollments.filter((item) => item.status === 'completed').length;
     const reviewCount = scopedData.enrollments.filter((item) => item.status !== 'completed').length;
     function confirmCompletion(event) {
@@ -45,7 +45,9 @@ export default function TrainingCompletionPage() {
             return;
         const student = data.users.find((item) => item.id === enrollment.studentUserId);
         const program = data.programs.find((item) => item.id === enrollment.programId);
-        const { completedAt: _completedAt, completionConfirmedBy: _confirmedBy, ...rest } = enrollment;
+        const rest = { ...enrollment };
+        delete rest.completedAt;
+        delete rest.completionConfirmedBy;
         const next = { ...data, enrollments: data.enrollments.map((item) => item.id === enrollment.id ? { ...rest, status: 'in_progress' } : item) };
         updateData({ ...next, auditEvents: appendSystemAudit(next, actor, 'Reopened training completion', `${student?.name ?? 'Student'} · ${program?.name ?? 'Program'}`) });
         setNotice(`${student?.name ?? 'Student'}’s completion was reopened for review.`);

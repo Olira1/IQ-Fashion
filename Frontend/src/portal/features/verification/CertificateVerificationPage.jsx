@@ -5,6 +5,9 @@ import { BrandMark } from '../../components/common/BrandMark';
 import { useDemoData } from '../../app/providers/DemoDataProvider';
 export default function CertificateVerificationPage() {
     const { certificateNumber: routeNumber } = useParams();
+    return <CertificateVerificationContent key={routeNumber ?? 'lookup'} routeNumber={routeNumber}/>;
+}
+function CertificateVerificationContent({ routeNumber }) {
     const navigate = useNavigate();
     const { data, updateData } = useDemoData();
     const lastLookupKey = useRef(null);
@@ -39,9 +42,6 @@ export default function CertificateVerificationPage() {
         const verificationEvent = { id: `verify-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`, certificateNumber, result, accessedAt: new Date().toISOString() };
         updateData({ ...data, verificationEvents: [verificationEvent, ...data.verificationEvents].slice(0, 500) });
     }, [data, routeNumber, state, updateData]);
-    useEffect(() => {
-        setQuery(safeDecode(routeNumber ?? ''));
-    }, [routeNumber]);
     function handleSubmit(event) {
         event.preventDefault();
         if (!normalizedQuery)

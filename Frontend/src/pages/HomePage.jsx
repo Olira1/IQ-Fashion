@@ -7,7 +7,6 @@ import Footer from "../components/layout/Footer";
 import HeroSection from "../components/sections/HeroSection";
 import HowItWorksSection from "../components/sections/HowItWorksSection";
 import PortfolioSection from "../components/sections/PortfolioSection";
-import RegistrationSection from "../components/sections/RegistrationSection";
 import SchedulesSection from "../components/sections/SchedulesSection";
 import TestimonialsSection from "../components/sections/TestimonialsSection";
 import WhyChooseUsSection from "../components/sections/WhyChooseUsSection";
