@@ -130,8 +130,8 @@ router.post("/", async (req, res) => {
       ],
     );
     await connection.execute(
-      `INSERT INTO notification_outbox (id, inquiry_id, channel)
-       VALUES (?, ?, 'telegram')`,
+      `INSERT INTO notification_outbox (id, inquiry_id, channel, available_at)
+       VALUES (?, ?, 'telegram', UTC_TIMESTAMP(3))`,
       [notificationId, inquiryId],
     );
     await connection.commit();
