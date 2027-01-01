@@ -44,10 +44,11 @@ Use the existing `Frontend/src/assets/images/certificate.png` as the first digit
 
 ### Phase 3: Connect Admin and Student actions
 
-- Add Preview / Download PDF to each issued certificate in the Admin Certificates page.
-- Add Download PDF to each issued certificate in the Student Certificates page.
-- Keep revoke and reissue behavior tied to the backend. Reissued certificates get a new certificate number and QR; revoked records remain verifiable as revoked.
-- Show clear download errors if the template or PDF cannot be rendered.
+- **Completed:** added PDF preview and download actions to issued certificates in the Admin Certificates page.
+- **Completed:** added a PDF download action to issued certificates in the Student Certificates page. Revoked and other non-issued records do not show the action.
+- **Completed:** both pages use the same service and show a clear page-level error if template loading or PDF generation fails.
+- Existing revoke and reissue operations remain connected to the backend. Reissued records receive their own number and therefore a different QR URL; revoked records remain verifiable as revoked.
+- **Completed:** certificate issue dates shown on both certificate pages use Ethiopian day/month/year formatting, matching the generated PDF.
 
 ### Phase 4: Verification and print review
 

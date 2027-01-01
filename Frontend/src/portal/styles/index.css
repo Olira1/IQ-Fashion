@@ -910,7 +910,11 @@ button.role-card-bottom:disabled { opacity: .5; cursor: not-allowed; }
 .certificate-number-text { color: #a85518; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; font-weight: 700; }
 .certificate-actions { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
 .certificate-actions .small-text-action { padding: 5px 4px; }
-.certificate-preview-modal { width: min(730px, 100%); }
+.certificate-preview-modal { display: flex; width: min(1100px, 100%); height: min(85vh, 850px); flex-direction: column; }
+.certificate-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; }
+.certificate-preview-head > div { display: flex; align-items: center; gap: 8px; }
+.certificate-preview-head strong { color: #4b5668; font-size: 11px; }
+.certificate-preview-frame { width: 100%; min-height: 0; flex: 1; border: 1px solid #e5e8ec; border-radius: 4px; background: #f5f6f8; }
 .certificate-preview-paper { padding: 12px; background: #f8f2e9; }
 .preview-not-issued { opacity: .58; }
 .preview-status-note { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; padding: 8px; border: 1px solid #f0dfc9; border-radius: 4px; background: #fffaf4; color: #967451; font-size: 10px; }
@@ -1159,7 +1163,7 @@ button.role-card-bottom:disabled { opacity: .5; cursor: not-allowed; }
 .student-certificate-dates > span { display: flex; flex-direction: column; gap: 4px; }
 .student-certificate-dates small { color: #9aa1ac; font-size: 8px; }
 .student-certificate-dates strong { color: #5c6778; font-size: 9px; }
-.student-certificate-actions { display: flex; gap: 6px; margin-top: 11px; }
+.student-certificate-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
 .student-certificate-actions .button { min-height: 30px; padding: 0 8px; font-size: 9px; }
 .student-verification-link { display: flex; align-items: center; gap: 6px; margin-top: 9px; padding-top: 8px; border-top: 1px solid #eff0f2; }
 .student-verification-link a { display: inline-flex; flex: 1; align-items: center; gap: 5px; color: #a6581d; font-size: 9px; font-weight: 600; }

@@ -5,7 +5,7 @@ const TEMPLATE_HEIGHT_PX = 828;
 const PAGE_WIDTH_MM = 297;
 const PAGE_HEIGHT_MM = 210;
 
-function formatEthiopianIssueDate(value) {
+export function formatEthiopianCertificateDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) throw new Error('This certificate has no valid issue date.');
   const parts = new Intl.DateTimeFormat('en-u-ca-ethiopic-nu-latn', {
@@ -32,13 +32,13 @@ function addStudentName(doc, name, x, y, maxWidth) {
   doc.text(name, x, y, { maxWidth });
 }
 
-export async function downloadCertificatePdf(certificate) {
+async function buildCertificatePdf(certificate) {
   if (!certificate || certificate.status !== 'issued') throw new Error('Only an issued certificate can be downloaded.');
   const certificateNumber = String(certificate.certificateNumber ?? '').trim();
   const studentName = String(certificate.studentName ?? '').trim();
   if (!certificateNumber || !studentName) throw new Error('The certificate is missing its number or student name.');
 
-  const issueDate = formatEthiopianIssueDate(certificate.issuedAt);
+  const issueDate = formatEthiopianCertificateDate(certificate.issuedAt);
   const verificationUrl = new URL(`/verify/${encodeURIComponent(certificateNumber)}`, window.location.origin).toString();
   const [{ jsPDF }, { default: QRCode }] = await Promise.all([import('jspdf'), import('qrcode')]);
   const [templateBytes, qr] = await Promise.all([
@@ -68,5 +68,15 @@ export async function downloadCertificatePdf(certificate) {
   doc.text('SCAN TO VERIFY', pageX(1130), pageY(740), { align: 'center' });
 
   const safeFileName = certificateNumber.replace(/[^a-zA-Z0-9._-]/g, '_');
-  doc.save(`${safeFileName}.pdf`);
+  return { doc, fileName: `${safeFileName}.pdf` };
+}
+
+export async function createCertificatePdfBlob(certificate) {
+  const { doc } = await buildCertificatePdf(certificate);
+  return doc.output('blob');
+}
+
+export async function downloadCertificatePdf(certificate) {
+  const { doc, fileName } = await buildCertificatePdf(certificate);
+  doc.save(fileName);
 }
