@@ -37,6 +37,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(244, 119, 22, .3
 .login-content h1 { margin: 10px 0 12px; color: var(--navy); font-family: 'Playfair Display', Georgia, serif; font-size: clamp(34px, 5vw, 54px); line-height: 1.12; }
 .login-content > p { max-width: 660px; margin: 0; color: #778092; line-height: 1.7; }
 .login-role-grid { margin-top: 32px; }
+.login-form { width: min(100%, 420px); margin-top: 24px; }
+.login-form input { height: 43px; font-size: 14px; }
+.login-form .button { width: 100%; margin-top: 5px; }
+.login-error { width: min(100%, 420px); margin-top: 14px; }
+.error-retry { margin-left: 10px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .login-home-link { display: inline-block; margin: 28px 0 48px; color: var(--orange-dark); font-size: 13px; font-weight: 700; }
 .portal-route-loading { padding: 24px; color: #778092; font: 14px/1.5 'DM Sans', sans-serif; }
 @media (max-width: 620px) {

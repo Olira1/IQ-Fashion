@@ -27,7 +27,9 @@ const StudentTrainingPage = lazy(() => import('../features/students/StudentTrain
 const StudentFeesPage = lazy(() => import('../features/students/StudentFeesPage'));
 const StudentCertificatesPage = lazy(() => import('../features/students/StudentCertificatesPage'));
 function RequireRole({ allowed }) {
-    const { user } = useAuth();
+    const { user, isLoading } = useAuth();
+    if (isLoading)
+        return <div className="route-loading" role="status">Checking your session…</div>;
     if (!user)
         return <Navigate to="/" replace/>;
     if (allowed && !allowed.includes(user.role))
@@ -35,7 +37,9 @@ function RequireRole({ allowed }) {
     return <Outlet />;
 }
 function PortalIndex() {
-    const { user } = useAuth();
+    const { user, isLoading } = useAuth();
+    if (isLoading)
+        return <div className="route-loading" role="status">Checking your session…</div>;
     return user ? <Navigate to={roleHome[user.role]} replace/> : <Navigate to="/" replace/>;
 }
 export default function App() {

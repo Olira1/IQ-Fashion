@@ -309,6 +309,11 @@ router.patch("/students/:id", requireRoles(...STAFF), async (req, res, next) => 
     if (!fullName || fullName.length > 160) return sendError(res, 400, "INVALID_STUDENT", "Student name must be 1 to 160 characters.");
     fields.push("full_name = ?"); params.push(fullName);
   }
+  if (req.body?.email !== undefined) {
+    const email = String(req.body.email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return sendError(res, 400, "INVALID_STUDENT", "Provide a valid student email address.");
+    fields.push("email = ?"); params.push(email);
+  }
   if (req.body?.phone !== undefined) {
     const phone = String(req.body.phone).trim();
     if (phone.length > 40) return sendError(res, 400, "INVALID_STUDENT", "Student phone must be 40 characters or fewer.");
@@ -328,7 +333,7 @@ router.patch("/students/:id", requireRoles(...STAFF), async (req, res, next) => 
     await writeAuditEvent(connection, { actorId: req.user.id, centerId, action: "student.updated", targetType: "user", targetId: req.params.id, metadata: { fields: fields.map((field) => field.split(" ")[0]) } });
     await connection.commit();
     return res.json({ success: true, data: { id: req.params.id, updated: fields.map((field) => field.split(" ")[0]) } });
-  } catch (error) { await connection.rollback().catch(() => {}); if (error.code === "ER_DUP_ENTRY") return sendError(res, 409, "STUDENT_ID_EXISTS", "That student ID is already assigned."); return next(error); }
+  } catch (error) { await connection.rollback().catch(() => {}); if (error.code === "ER_DUP_ENTRY") return sendError(res, 409, "STUDENT_EXISTS", "That email or student ID is already assigned."); return next(error); }
   finally { connection.release(); }
 });
 
@@ -432,13 +437,16 @@ router.get("/fees", requireRoles(...STAFF, "student"), async (req, res, next) =>
   } catch (error) { return next(error); }
 });
 
-router.get("/payments", requireRoles(...STAFF), async (req, res, next) => {
-  const centerId = centerFor(req, req.query.centerId);
-  if (!(await checkCenter(res, centerId))) return;
+router.get("/payments", requireRoles(...STAFF, "student"), async (req, res, next) => {
+  const studentMode = req.user.role === "student";
+  const centerId = studentMode ? req.user.center_id : centerFor(req, req.query.centerId);
+  if (!studentMode && !(await checkCenter(res, centerId))) return;
   const { limit, offset, page } = pagination(req);
   try {
-    const [rows] = await pool.execute("SELECT p.id, p.enrollment_id AS enrollmentId, u.full_name AS studentName, p.amount_etb AS amountEtb, p.method, p.reference, p.status, p.paid_at AS paidAt, p.reversal_reason AS reversalReason FROM payments p JOIN enrollments e ON e.id = p.enrollment_id JOIN users u ON u.id = e.student_id WHERE e.center_id = ? ORDER BY p.paid_at DESC LIMIT ? OFFSET ?", [centerId, limit, offset]);
-    const [[count]] = await pool.execute("SELECT COUNT(*) AS total FROM payments p JOIN enrollments e ON e.id = p.enrollment_id WHERE e.center_id = ?", [centerId]);
+    const where = studentMode ? "e.student_id = ?" : "e.center_id = ?";
+    const scope = studentMode ? req.user.id : centerId;
+    const [rows] = await pool.execute(`SELECT p.id, p.enrollment_id AS enrollmentId, u.full_name AS studentName, p.amount_etb AS amountEtb, p.method, p.reference, p.status, p.paid_at AS paidAt, p.reversal_reason AS reversalReason FROM payments p JOIN enrollments e ON e.id = p.enrollment_id JOIN users u ON u.id = e.student_id WHERE ${where} ORDER BY p.paid_at DESC LIMIT ? OFFSET ?`, [scope, limit, offset]);
+    const [[count]] = await pool.execute(`SELECT COUNT(*) AS total FROM payments p JOIN enrollments e ON e.id = p.enrollment_id WHERE ${where}`, [scope]);
     return res.json({ success: true, data: rows, pagination: { page, limit, total: count.total } });
   } catch (error) { return next(error); }
 });
@@ -482,10 +490,16 @@ router.post("/enrollments/:id/fees", requireRoles(...STAFF), async (req, res, ne
     if (!enrollment) { await connection.rollback(); return sendError(res, 404, "ENROLLMENT_NOT_FOUND", "The enrollment was not found."); }
     const [payments] = await connection.execute("SELECT COALESCE(SUM(amount_etb), 0) AS total FROM payments WHERE enrollment_id = ? AND status = 'confirmed'", [req.params.id]);
     if (assignedAmount - discountAmount < Number(payments[0].total)) { await connection.rollback(); return sendError(res, 409, "FEE_BELOW_PAID_AMOUNT", "The fee cannot be reduced below the confirmed amount already paid."); }
-    await connection.execute("INSERT INTO fee_assignments (id, enrollment_id, assigned_amount_etb, discount_amount_etb, discount_reason, created_by) VALUES (?, ?, ?, ?, ?, ?)", [id, req.params.id, assignedAmount, discountAmount, reason, req.user.id]);
-    await writeAuditEvent(connection, { actorId: req.user.id, centerId, action: "fee.assigned", targetType: "fee_assignment", targetId: id, metadata: { enrollmentId: req.params.id, assignedAmountEtb: assignedAmount, discountAmountEtb: discountAmount } });
+    const [[existingAssignment]] = await connection.execute("SELECT id FROM fee_assignments WHERE enrollment_id = ? ORDER BY created_at DESC LIMIT 1 FOR UPDATE", [req.params.id]);
+    const feeAssignmentId = existingAssignment?.id || id;
+    if (existingAssignment) {
+      await connection.execute("UPDATE fee_assignments SET assigned_amount_etb = ?, discount_amount_etb = ?, discount_reason = ? WHERE id = ?", [assignedAmount, discountAmount, reason, feeAssignmentId]);
+    } else {
+      await connection.execute("INSERT INTO fee_assignments (id, enrollment_id, assigned_amount_etb, discount_amount_etb, discount_reason, created_by) VALUES (?, ?, ?, ?, ?, ?)", [feeAssignmentId, req.params.id, assignedAmount, discountAmount, reason, req.user.id]);
+    }
+    await writeAuditEvent(connection, { actorId: req.user.id, centerId, action: "fee.updated", targetType: "fee_assignment", targetId: feeAssignmentId, metadata: { enrollmentId: req.params.id, assignedAmountEtb: assignedAmount, discountAmountEtb: discountAmount } });
     await connection.commit();
-    return res.status(201).json({ success: true, data: { id, enrollmentId: req.params.id, assignedAmountEtb: assignedAmount, discountAmountEtb: discountAmount } });
+    return res.status(existingAssignment ? 200 : 201).json({ success: true, data: { id: feeAssignmentId, enrollmentId: req.params.id, assignedAmountEtb: assignedAmount, discountAmountEtb: discountAmount } });
   } catch (error) { await connection.rollback().catch(() => {}); return next(error); }
   finally { connection.release(); }
 });
@@ -513,7 +527,7 @@ router.get("/certificates", requireRoles(...STAFF, "student"), async (req, res, 
     if (req.user.role !== "student" && !(await checkCenter(res, centerId))) return;
     const studentScope = req.user.role === "student" ? " AND e.student_id = ?" : "";
     const params = req.user.role === "student" ? [centerId, req.user.id] : [centerId];
-    const [rows] = await pool.execute(`SELECT c.id, c.certificate_number AS certificateNumber, c.status, c.issued_at AS issuedAt, c.revoked_at AS revokedAt, e.student_id AS studentId, u.full_name AS studentName, p.name AS programName FROM certificates c JOIN enrollments e ON e.id = c.enrollment_id JOIN users u ON u.id = e.student_id JOIN training_programs p ON p.id = e.program_id WHERE e.center_id = ?${studentScope} ORDER BY c.created_at DESC`, params);
+    const [rows] = await pool.execute(`SELECT c.id, c.certificate_number AS certificateNumber, c.enrollment_id AS enrollmentId, c.status, c.issued_at AS issuedAt, c.revoked_at AS revokedAt, e.student_id AS studentId, u.full_name AS studentName, p.name AS programName FROM certificates c JOIN enrollments e ON e.id = c.enrollment_id JOIN users u ON u.id = e.student_id JOIN training_programs p ON p.id = e.program_id WHERE e.center_id = ?${studentScope} ORDER BY c.created_at DESC`, params);
     return res.json({ success: true, data: rows });
   } catch (error) { return next(error); }
 });
@@ -671,10 +685,14 @@ router.get("/audit", requireRoles("system_admin", "admin"), async (req, res, nex
   if (req.user.role === "system_admin" && centerId && !(await checkCenter(res, centerId))) return;
   const { limit, offset, page } = pagination(req);
   try {
-    const [rows] = centerId
-      ? await pool.execute("SELECT id, center_id AS centerId, actor_user_id AS actorUserId, action, target_type AS targetType, target_id AS targetId, metadata, occurred_at AS occurredAt FROM audit_events WHERE center_id = ? ORDER BY occurred_at DESC LIMIT ? OFFSET ?", [centerId, limit, offset])
-      : await pool.execute("SELECT id, center_id AS centerId, actor_user_id AS actorUserId, action, target_type AS targetType, target_id AS targetId, metadata, occurred_at AS occurredAt FROM audit_events WHERE center_id IS NULL ORDER BY occurred_at DESC LIMIT ? OFFSET ?", [limit, offset]);
-    return res.json({ success: true, data: rows, pagination: { page, limit } });
+    const where = centerId ? "center_id = ?" : req.user.role === "system_admin" ? "1 = 1" : "center_id = ?";
+    const scope = centerId || req.user.center_id;
+    const params = where === "1 = 1" ? [limit, offset] : [scope, limit, offset];
+    const [rows] = await pool.execute(`SELECT id, center_id AS centerId, actor_user_id AS actorUserId, action, target_type AS targetType, target_id AS targetId, metadata, occurred_at AS occurredAt FROM audit_events WHERE ${where} ORDER BY occurred_at DESC LIMIT ? OFFSET ?`, params);
+    const [[count]] = where === "1 = 1"
+      ? await pool.execute("SELECT COUNT(*) AS total FROM audit_events")
+      : await pool.execute(`SELECT COUNT(*) AS total FROM audit_events WHERE ${where}`, [scope]);
+    return res.json({ success: true, data: rows, pagination: { page, limit, total: count.total } });
   } catch (error) { return next(error); }
 });
 

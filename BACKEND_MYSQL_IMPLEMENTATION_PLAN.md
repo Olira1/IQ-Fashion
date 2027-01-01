@@ -225,3 +225,13 @@ Use InnoDB, foreign keys, appropriate unique constraints, and indexes. Store pri
 - Core portal writes are transactional, validated, audited, and covered by tests.
 - Public landing, registration, chat, and certificate verification retain their intended behavior.
 - Production secrets remain server-side; deployment, recovery, and monitoring procedures are documented.
+
+## 13. Implementation status
+
+Updated 2027-01-01.
+
+- **Phase B:** MySQL configuration, initial schema migrations, connection pool, and database readiness check are implemented.
+- **Phase C:** Cookie-based authentication, sign-in, sign-out, session lookup, and System Admin bootstrap are implemented.
+- **Phase D:** Core portal APIs and the registration notification outbox are implemented. The local MySQL integration suite passed with `npm.cmd run test:phase-d`; its temporary fixtures were removed.
+- **Phase E — implementation in place; role workflow verification pending:** The frontend API client and cookie-session sign-in are connected. Admin and Student portal records, System Admin account and center management, configuration, audit, profile, certificate verification, fee/payment workflows, and enrollment actions now use the backend. Browser demo seed and persistence code have been removed. Frontend lint/build, backend route syntax, local MySQL readiness, CORS preflight, and System Admin login/session/read endpoints passed verification. Admin and Student sign-in and record workflows still need checks with those roles. Password reset/change and uploaded profile/certificate assets remain deferred because their backend services are not implemented.
+- **Phase F:** Not started.

@@ -1,55 +1,46 @@
-import { Check, KeyRound, Mail, Phone, Save, Upload, UserRound } from 'lucide-react';
 import { useState } from 'react';
+import { Check, KeyRound, Mail, Phone, Save, UserRound } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { useDemoData } from '../../app/providers/DemoDataProvider';
-import { compressImageFile } from '../../utils/imageCompression';
-import { appendSystemAudit, initials } from '../system-admin/systemAdminUtils';
+import { apiRequest } from '../../services/apiClient';
+import { useAdminWorkspace } from '../../hooks/useAdminWorkspace';
+
 export default function CenterSettingsPage() {
-    const { user } = useAuth();
-    const { data, updateData } = useDemoData();
-    const [photo, setPhoto] = useState(user?.profileImageDataUrl);
-    const [profileNotice, setProfileNotice] = useState('');
-    const [passwordNotice, setPasswordNotice] = useState('');
-    if (!user)
-        return null;
-    const currentUser = user;
-    function onPhotoChange(event) {
-        const file = event.target.files?.[0];
-        if (!file)
-            return;
-        if (!file.type.startsWith('image/') || file.size > 3 * 1024 * 1024) {
-            setProfileNotice('Choose an image file no larger than 3 MB.');
-            event.target.value = '';
-            return;
-        }
-        void compressImageFile(file, 800).then((value) => { setPhoto(value); setProfileNotice(''); }).catch(() => setProfileNotice('This image could not be prepared. Try another image.'));
-    }
-    function saveProfile(event) {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const name = String(form.get('name') ?? '').trim();
-        const phone = String(form.get('phone') ?? '').trim();
-        const next = { ...data, users: data.users.map((account) => account.id === currentUser.id ? { ...account, name, phone, profileImageDataUrl: photo } : account) };
-        updateData({ ...next, auditEvents: appendSystemAudit(next, currentUser, 'Updated Admin profile', name) });
-        setProfileNotice('Your profile details were saved.');
-    }
-    function previewPasswordChange(event) {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const newPassword = String(form.get('newPassword') ?? '');
-        const confirmPassword = String(form.get('confirmPassword') ?? '');
-        if (newPassword !== confirmPassword) {
-            setPasswordNotice('The new password and confirmation do not match.');
-            return;
-        }
-        setPasswordNotice('The form is valid. Password changes are not connected to authentication in this local demo.');
-        event.currentTarget.reset();
-    }
-    return <>
-    <div className="page-heading"><div><div className="eyebrow">FASHION CENTER</div><h1>Settings &amp; profile</h1><p>Update your account details and profile photo.</p></div></div>
-    <div className="profile-page-grid"><section className="surface-card profile-main-card"><div className="profile-hero"><span className="profile-large-avatar">{photo ? <img src={photo} alt="Admin profile"/> : initials(user.name)}</span><div><h2>{user.name}</h2><span className="profile-admin-role"><UserRound size={13}/> Admin</span></div><span className="status-badge status-active"><i /> Active</span></div>
-      {profileNotice && <div className={`inline-notice ${profileNotice.startsWith('Choose') || profileNotice.startsWith('This image') ? 'notice-error' : ''}`}><span>{profileNotice.startsWith('Choose') || profileNotice.startsWith('This image') ? '!' : <Check size={14}/>}</span>{profileNotice}<button onClick={() => setProfileNotice('')} aria-label="Dismiss notification">×</button></div>}
-      <form className="profile-edit-form" onSubmit={saveProfile}><div className="profile-photo-field"><span>Profile photo</span><div className="profile-photo-control"><span className="profile-photo-preview">{photo ? <img src={photo} alt="Profile preview"/> : initials(user.name)}</span><label className="button button-outline profile-photo-button"><Upload size={14}/> {photo ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/*" onChange={onPhotoChange}/></label><small>Image file, up to 3 MB</small></div></div><label>Full name<div className="field-with-icon"><UserRound size={15}/><input name="name" required maxLength={100} defaultValue={user.name}/></div></label><label>Email address<div className="field-with-icon"><Mail size={15}/><input value={user.email} readOnly/></div></label><label>Phone number<div className="field-with-icon"><Phone size={15}/><input name="phone" maxLength={40} defaultValue={user.phone ?? ''} placeholder="Add a phone number"/></div></label><button type="submit" className="button button-primary profile-save"><Save size={14}/> Save profile</button></form>
-    </section><section className="surface-card password-card"><div className="password-card-heading"><span className="profile-side-icon key-icon"><KeyRound size={17}/></span><div><h2>Change password</h2><p>Update your sign-in password.</p></div></div>{passwordNotice && <div className={`inline-notice password-notice ${passwordNotice.startsWith('The new password and') ? 'notice-error' : ''}`}><span>{passwordNotice.startsWith('The new password and') ? '!' : 'i'}</span>{passwordNotice}<button onClick={() => setPasswordNotice('')} aria-label="Dismiss notification">×</button></div>}<form className="password-demo-form" onSubmit={previewPasswordChange}><label>Current password<input name="currentPassword" type="password" autoComplete="current-password" required minLength={4}/></label><label>New password<input name="newPassword" type="password" autoComplete="new-password" required minLength={8}/></label><label>Confirm new password<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={8}/></label><div className="password-disclaimer"><KeyRound size={13}/><span>This local demo has no authentication service connected. The form checks the new password, but does not change sign-in credentials.</span></div><button className="button button-outline" type="submit">Validate password change</button></form></section></div>
+  const { user } = useAuth();
+  const { data, loading, error: loadError, reload } = useAdminWorkspace();
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function saveProfile(event) {
+    event.preventDefault(); setSaving(true); setError(''); setNotice('');
+    const form = new FormData(event.currentTarget);
+    try {
+      await apiRequest('/api/v1/portal/profile', { method: 'PATCH', body: { fullName: String(form.get('fullName')).trim(), phone: String(form.get('phone')).trim() } });
+      setNotice('Your profile details were saved. Sign out and back in to refresh the name shown in the header.');
+    } catch (requestError) { setError(requestError.message || 'Could not save your profile.'); }
+    finally { setSaving(false); }
+  }
+
+  async function saveCenter(event) {
+    event.preventDefault(); setSaving(true); setError(''); setNotice('');
+    const form = new FormData(event.currentTarget);
+    const body = Object.fromEntries(['name', 'address', 'email', 'phone', 'website', 'description'].map((key) => [key, String(form.get(key) ?? '').trim()]));
+    body.requireFullPaymentForCertificate = form.get('requireFullPaymentForCertificate') === 'on';
+    try {
+      await apiRequest('/api/v1/portal/settings', { method: 'PATCH', body });
+      setNotice('Center settings were saved.'); await reload();
+    } catch (requestError) { setError(requestError.message || 'Could not save center settings.'); }
+    finally { setSaving(false); }
+  }
+
+  const center = data.settings ?? {};
+  return <>
+    <div className="page-heading"><div><div className="eyebrow">FASHION CENTER</div><h1>Settings &amp; profile</h1><p>Update center information and your Admin account profile.</p></div></div>
+    {(notice || error || loadError) && <div className={`inline-notice ${error || loadError ? 'notice-error' : ''}`}><span>{error || loadError ? '!' : <Check size={14}/>}</span>{error || loadError || notice}<button onClick={() => { setNotice(''); setError(''); }} aria-label="Dismiss notification">×</button></div>}
+    {loading ? <div className="surface-card">Loading center settings…</div> : <div className="profile-page-grid">
+      <section className="surface-card profile-main-card"><div className="profile-hero"><span className="profile-large-avatar"><UserRound size={24}/></span><div><h2>{user?.name}</h2><span className="profile-admin-role"><UserRound size={13}/> Admin</span></div></div><form className="profile-edit-form" onSubmit={saveProfile}><label>Full name<div className="field-with-icon"><UserRound size={15}/><input name="fullName" required maxLength={160} defaultValue={user?.name ?? ''}/></div></label><label>Email address<div className="field-with-icon"><Mail size={15}/><input value={user?.email ?? ''} readOnly/></div></label><label>Phone number<div className="field-with-icon"><Phone size={15}/><input name="phone" maxLength={40} defaultValue={user?.phone ?? ''} placeholder="Add a phone number"/></div></label><button type="submit" className="button button-primary profile-save" disabled={saving}><Save size={14}/> Save profile</button></form></section>
+      <section className="surface-card password-card"><div className="password-card-heading"><span className="profile-side-icon key-icon"><KeyRound size={17}/></span><div><h2>Change password</h2><p>Password changes are not available in this backend phase.</p></div></div><div className="password-disclaimer"><KeyRound size={13}/><span>Password reset and change flows are planned for a later phase. No password is stored or changed from this page.</span></div><button className="button button-outline" type="button" disabled>Change password</button></section>
+      <section className="surface-card profile-main-card center-settings-form"><div className="password-card-heading"><span className="profile-side-icon"><Save size={17}/></span><div><h2>Center information</h2><p>These details and the certificate fee rule are stored in MySQL.</p></div></div><form className="profile-edit-form" onSubmit={saveCenter}><label>Center name<input name="name" required maxLength={160} defaultValue={center.name ?? ''}/></label><label>Email<input name="email" type="email" maxLength={254} defaultValue={center.email ?? ''}/></label><label>Phone<input name="phone" maxLength={40} defaultValue={center.phone ?? ''}/></label><label>Address<input name="address" maxLength={500} defaultValue={center.address ?? ''}/></label><label>Website<input name="website" maxLength={255} defaultValue={center.website ?? ''}/></label><label>Description<textarea name="description" maxLength={5000} rows={3} defaultValue={center.description ?? ''}/></label><label className="center-policy-toggle"><input name="requireFullPaymentForCertificate" type="checkbox" defaultChecked={Boolean(center.requireFullPaymentForCertificate)}/> Require full payment before certificate issuance</label><button type="submit" className="button button-primary profile-save" disabled={saving}><Save size={14}/> Save center settings</button></form></section>
+    </div>}
   </>;
 }

@@ -1,35 +1,58 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useDemoData } from './DemoDataProvider';
+import { apiRequest } from '../../services/apiClient';
 const AuthContext = createContext(null);
-const SESSION_KEY = 'atelier.demo-session';
-function getInitialUser(data) {
-    if (typeof window === 'undefined')
-        return null;
-    const id = window.sessionStorage.getItem(SESSION_KEY);
-    return data.find((user) => user.id === id && user.status === 'active') ?? null;
+
+function normalizeUser(user) {
+    return {
+        id: user.id,
+        centerId: user.centerId ?? null,
+        name: user.fullName,
+        email: user.email,
+        phone: user.phone ?? '',
+        studentId: user.studentId ?? null,
+        role: user.role,
+        status: 'active',
+    };
 }
+
 export function AuthProvider({ children }) {
-    const { data } = useDemoData();
-    const [userId, setUserId] = useState(() => getInitialUser(data.users)?.id ?? null);
-    const user = data.users.find((account) => account.id === userId && account.status === 'active') ?? null;
+    const [user, setUser] = useState(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [authError, setAuthError] = useState('');
+
     useEffect(() => {
-        if (userId && !user) {
-            window.sessionStorage.removeItem(SESSION_KEY);
-        }
-    }, [user, userId]);
-    const signInAs = useCallback((role, userId) => {
-        const account = data.users.find((candidate) => candidate.id === userId && candidate.role === role && candidate.status === 'active')
-            ?? data.users.find((candidate) => candidate.role === role && candidate.status === 'active');
-        if (!account)
-            return;
-        window.sessionStorage.setItem(SESSION_KEY, account.id);
-        setUserId(account.id);
-    }, [data.users]);
-    const signOut = useCallback(() => {
-        window.sessionStorage.removeItem(SESSION_KEY);
-        setUserId(null);
+        let active = true;
+        apiRequest('/api/v1/auth/me')
+            .then((result) => {
+                if (active) setUser(normalizeUser(result.data.user));
+            })
+            .catch((error) => {
+                if (active && error.status !== 401) setAuthError(error.message);
+            })
+            .finally(() => {
+                if (active) setIsLoading(false);
+            });
+        return () => { active = false; };
     }, []);
-    const value = useMemo(() => ({ user, signInAs, signOut }), [user, signInAs, signOut]);
+
+    const signIn = useCallback(async (email, password) => {
+        setAuthError('');
+        const result = await apiRequest('/api/v1/auth/login', {
+            method: 'POST',
+            body: { email, password },
+        });
+        const nextUser = normalizeUser(result.data.user);
+        setUser(nextUser);
+        return nextUser;
+    }, []);
+
+    const signOut = useCallback(() => {
+        setUser(null);
+        setAuthError('');
+        return apiRequest('/api/v1/auth/logout', { method: 'POST' }).catch(() => {});
+    }, []);
+
+    const value = useMemo(() => ({ user, isLoading, authError, signIn, signOut }), [user, isLoading, authError, signIn, signOut]);
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 // eslint-disable-next-line react-refresh/only-export-components
