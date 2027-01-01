@@ -35,11 +35,12 @@ Use the existing `Frontend/src/assets/images/certificate.png` as the first digit
 
 ### Phase 2: Production PDF generation
 
-- Replace the demo-only certificate PDF path with a service that accepts the current API certificate, student, enrollment/program, and center data.
-- Use `certificate.png` as the initial background and create the QR from the application's current origin plus the certificate number route.
-- Populate the name and issue date using the certificate record. Keep wording already printed in the image; do not duplicate it with PDF text.
-- Validate long names and missing/unsupported fields so content stays within its printed area.
-- Make template image selection/configuration easy to change when the user supplies a clean scan.
+- **Completed:** replaced the old demo-data PDF implementation with a service that accepts a certificate record from the current API shape (`certificateNumber`, `studentName`, `issuedAt`, and `status`).
+- **Completed:** the service uses the bundled certificate image, preserves its aspect ratio on landscape A4, and overlays the student name and Ethiopian issue date at the Phase 1 positions.
+- **Completed:** it generates a QR link using the current site origin and `/verify/:certificateNumber`, with a quiet zone and a scan label.
+- **Completed:** non-issued records, missing certificate identity, invalid issue dates, and failed template loads produce clear errors. Long names shrink to fit the printed name line.
+- **Completed:** template dimensions and placement values are isolated at the top of `certificatePdfService.js` so the clean scan can replace the image with a coordinate adjustment later.
+- **Not part of this phase:** Admin and Student download buttons are not connected yet; that is Phase 3. A real deployed QR and print-size scan remain for Phase 4.
 
 ### Phase 3: Connect Admin and Student actions
 

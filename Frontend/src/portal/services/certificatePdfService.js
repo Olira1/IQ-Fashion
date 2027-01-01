@@ -1,113 +1,72 @@
-import { formatDate } from '../features/system-admin/systemAdminUtils';
-export async function downloadCertificatePdf(certificate, data) {
-    const student = data.users.find((item) => item.id === certificate.studentUserId);
-    const enrollment = data.enrollments.find((item) => item.id === certificate.enrollmentId);
-    const program = data.programs.find((item) => item.id === enrollment?.programId);
-    if (!student || !enrollment || !program || certificate.status !== 'issued')
-        return;
-    const fashionAdmin = data.users.find((item) => item.id === student.fashionAdminUserId);
-    const templateImage = fashionAdmin?.certificateTemplateDataUrl?.startsWith('data:image/') ? fashionAdmin.certificateTemplateDataUrl : undefined;
-    const verificationUrl = `${window.location.origin}/verify/${encodeURIComponent(certificate.certificateNumber)}`;
-    const [{ jsPDF }, { default: QRCode }] = await Promise.all([import('jspdf'), import('qrcode')]);
-    const qr = await QRCode.toDataURL(verificationUrl, { errorCorrectionLevel: 'M', margin: 1, width: 300 });
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-    if (templateImage) {
-        await addDataImage(doc, templateImage, 0, 0, 297, 210);
-    }
-    else {
-        doc.setFillColor(255, 250, 241);
-        doc.rect(0, 0, 297, 210, 'F');
-        doc.setDrawColor(212, 170, 123);
-        doc.setLineWidth(1.1);
-        doc.rect(9, 9, 279, 192);
-        doc.setDrawColor(234, 211, 181);
-        doc.setLineWidth(.3);
-        doc.rect(13, 13, 271, 184);
-    }
-    if (data.institution.logoDataUrl)
-        await addDataImage(doc, data.institution.logoDataUrl, 20, 18, 24, 24);
-    doc.setTextColor(23, 32, 51);
-    doc.setFont('times', 'bold');
-    doc.setFontSize(17);
-    doc.text(data.institution.name, 148.5, 27, { align: 'center' });
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(228, 105, 11);
-    doc.setFontSize(9);
-    doc.text('CERTIFICATE OF COMPLETION', 148.5, 45, { align: 'center', charSpace: 2 });
-    doc.setTextColor(113, 121, 133);
-    doc.setFont('times', 'normal');
-    doc.setFontSize(12);
-    doc.text('This certificate is proudly presented to', 148.5, 60, { align: 'center' });
-    doc.setTextColor(16, 27, 49);
-    doc.setFont('times', 'bold');
-    doc.setFontSize(28);
-    doc.text(student.name, 148.5, 78, { align: 'center' });
-    doc.setDrawColor(244, 119, 22);
-    doc.setLineWidth(.6);
-    doc.line(103, 84, 194, 84);
-    doc.setTextColor(104, 113, 127);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(11);
-    doc.text('for successful completion of the training program', 148.5, 96, { align: 'center' });
-    doc.setTextColor(184, 86, 23);
-    doc.setFont('times', 'bold');
-    doc.setFontSize(20);
-    doc.text(program.name, 148.5, 108, { align: 'center' });
-    doc.setTextColor(114, 122, 134);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.text(`Training duration: ${program.durationMonths} months`, 148.5, 118, { align: 'center' });
-    doc.setTextColor(49, 60, 78);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.text(`Certificate number: ${certificate.certificateNumber}`, 148.5, 135, { align: 'center' });
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Issued: ${formatDate(certificate.issuedAt ?? new Date().toISOString())}`, 148.5, 141, { align: 'center' });
-    if (data.institution.signatureDataUrl)
-        await addDataImage(doc, data.institution.signatureDataUrl, 104, 151, 38, 16);
-    if (!data.institution.signatureDataUrl) {
-        doc.setDrawColor(127, 135, 147);
-        doc.line(102, 165, 145, 165);
-    }
-    doc.setTextColor(98, 107, 120);
-    doc.setFontSize(7);
-    doc.text('AUTHORIZED SIGNATURE', 123.5, 172, { align: 'center' });
-    if (data.institution.sealDataUrl)
-        await addDataImage(doc, data.institution.sealDataUrl, 160, 151, 24, 24);
-    else {
-        doc.setDrawColor(215, 142, 77);
-        doc.circle(172, 163, 11);
-        doc.setTextColor(198, 105, 36);
-        doc.setFont('times', 'bold');
-        doc.setFontSize(12);
-        doc.text('A', 172, 167, { align: 'center' });
-    }
-    doc.addImage(qr, 'PNG', 248, 154, 24, 24);
-    doc.setTextColor(104, 113, 127);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6);
-    doc.text('SCAN TO VERIFY', 260, 181, { align: 'center' });
-    doc.setTextColor(138, 144, 153);
-    doc.setFontSize(7);
-    doc.text(`${data.institution.address} · ${data.institution.website}`, 148.5, 191, { align: 'center' });
-    doc.save(`${certificate.certificateNumber}.pdf`);
+import certificateTemplateUrl from '../../assets/images/certificate.png';
+
+const TEMPLATE_WIDTH_PX = 1248;
+const TEMPLATE_HEIGHT_PX = 828;
+const PAGE_WIDTH_MM = 297;
+const PAGE_HEIGHT_MM = 210;
+
+function formatEthiopianIssueDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) throw new Error('This certificate has no valid issue date.');
+  const parts = new Intl.DateTimeFormat('en-u-ca-ethiopic-nu-latn', {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC',
+  }).formatToParts(date);
+  const fields = Object.fromEntries(parts.filter((part) => ['year', 'month', 'day'].includes(part.type)).map((part) => [part.type, part.value]));
+  return `${fields.day}/${fields.month}/${fields.year} E.C.`;
 }
-async function addDataImage(doc, dataUrl, x, y, width, height) {
-    try {
-        const image = new Image();
-        await new Promise((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('Image could not be loaded')); image.src = dataUrl; });
-        const canvas = document.createElement('canvas');
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext('2d');
-        if (!context)
-            return;
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(image, 0, 0);
-        doc.addImage(canvas.toDataURL('image/jpeg', .92), 'JPEG', x, y, width, height, undefined, 'FAST');
-    }
-    catch {
-        // Keep the certificate readable if a stored asset cannot be embedded.
-    }
+
+async function loadTemplateBytes() {
+  const response = await fetch(certificateTemplateUrl);
+  if (!response.ok) throw new Error('The certificate template image could not be loaded.');
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+function addStudentName(doc, name, x, y, maxWidth) {
+  let fontSize = 14;
+  doc.setFont('helvetica', 'bold');
+  while (fontSize > 8) {
+    doc.setFontSize(fontSize);
+    if (doc.getTextWidth(name) <= maxWidth) break;
+    fontSize -= 0.5;
+  }
+  doc.text(name, x, y, { maxWidth });
+}
+
+export async function downloadCertificatePdf(certificate) {
+  if (!certificate || certificate.status !== 'issued') throw new Error('Only an issued certificate can be downloaded.');
+  const certificateNumber = String(certificate.certificateNumber ?? '').trim();
+  const studentName = String(certificate.studentName ?? '').trim();
+  if (!certificateNumber || !studentName) throw new Error('The certificate is missing its number or student name.');
+
+  const issueDate = formatEthiopianIssueDate(certificate.issuedAt);
+  const verificationUrl = new URL(`/verify/${encodeURIComponent(certificateNumber)}`, window.location.origin).toString();
+  const [{ jsPDF }, { default: QRCode }] = await Promise.all([import('jspdf'), import('qrcode')]);
+  const [templateBytes, qr] = await Promise.all([
+    loadTemplateBytes(),
+    QRCode.toDataURL(verificationUrl, { errorCorrectionLevel: 'M', margin: 2, width: 420 }),
+  ]);
+
+  const scale = Math.min(PAGE_WIDTH_MM / TEMPLATE_WIDTH_PX, PAGE_HEIGHT_MM / TEMPLATE_HEIGHT_PX);
+  const renderedWidth = TEMPLATE_WIDTH_PX * scale;
+  const renderedHeight = TEMPLATE_HEIGHT_PX * scale;
+  const offsetX = (PAGE_WIDTH_MM - renderedWidth) / 2;
+  const offsetY = (PAGE_HEIGHT_MM - renderedHeight) / 2;
+  const pageX = (pixel) => offsetX + pixel * scale;
+  const pageY = (pixel) => offsetY + pixel * scale;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  doc.addImage(templateBytes, 'PNG', offsetX, offsetY, renderedWidth, renderedHeight);
+  doc.setTextColor(28, 46, 65);
+  addStudentName(doc, studentName, pageX(176), pageY(324), (600 - 176) * scale);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text(issueDate, pageX(704), pageY(620), { maxWidth: (1014 - 704) * scale });
+
+  const qrSize = 100 * scale;
+  doc.addImage(qr, 'PNG', pageX(1080), pageY(628), qrSize, qrSize);
+  doc.setFontSize(5);
+  doc.text('SCAN TO VERIFY', pageX(1130), pageY(740), { align: 'center' });
+
+  const safeFileName = certificateNumber.replace(/[^a-zA-Z0-9._-]/g, '_');
+  doc.save(`${safeFileName}.pdf`);
 }
