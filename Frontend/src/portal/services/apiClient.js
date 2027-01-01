@@ -15,7 +15,9 @@ export async function apiRequest(path, options = {}) {
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 15_000);
   const headers = new Headers(options.headers || {});
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
-  if (options.body !== undefined && !isFormData) headers.set("Content-Type", "application/json");
+  const isBinary = (typeof Blob !== "undefined" && options.body instanceof Blob) || options.body instanceof ArrayBuffer;
+  if (isBinary && options.body instanceof Blob && options.body.type) headers.set("Content-Type", options.body.type);
+  if (options.body !== undefined && !isFormData && !isBinary) headers.set("Content-Type", "application/json");
 
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -23,7 +25,7 @@ export async function apiRequest(path, options = {}) {
       headers,
       credentials: "include",
       signal: options.signal ?? controller.signal,
-      body: options.body === undefined || isFormData ? options.body : JSON.stringify(options.body),
+      body: options.body === undefined || isFormData || isBinary ? options.body : JSON.stringify(options.body),
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) {

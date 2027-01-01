@@ -9,6 +9,7 @@ function normalizeUser(user) {
         name: user.fullName,
         email: user.email,
         phone: user.phone ?? '',
+        profilePhotoUrl: user.profilePhotoUrl ?? null,
         studentId: user.studentId ?? null,
         role: user.role,
         status: 'active',
@@ -52,7 +53,11 @@ export function AuthProvider({ children }) {
         return apiRequest('/api/v1/auth/logout', { method: 'POST' }).catch(() => {});
     }, []);
 
-    const value = useMemo(() => ({ user, isLoading, authError, signIn, signOut }), [user, isLoading, authError, signIn, signOut]);
+    const updateProfilePhoto = useCallback((profilePhotoUrl) => {
+        setUser((current) => current ? { ...current, profilePhotoUrl } : current);
+    }, []);
+
+    const value = useMemo(() => ({ user, isLoading, authError, signIn, signOut, updateProfilePhoto }), [user, isLoading, authError, signIn, signOut, updateProfilePhoto]);
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 // eslint-disable-next-line react-refresh/only-export-components

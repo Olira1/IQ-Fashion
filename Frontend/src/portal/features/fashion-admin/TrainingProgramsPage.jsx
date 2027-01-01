@@ -7,7 +7,8 @@ import { formatDate } from '../system-admin/systemAdminUtils';
 const money = new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', maximumFractionDigits: 0 });
 
 export default function TrainingProgramsPage() {
-  const { data, loading, error: loadError, reload } = useAdminWorkspace();
+  const { data: workspaceData, loading, error: loadError, reload } = useAdminWorkspace();
+  const data = { ...workspaceData, students: workspaceData.allStudents ?? workspaceData.students };
   const [dialog, setDialog] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('active');
@@ -50,6 +51,7 @@ export default function TrainingProgramsPage() {
     setSaving(true); setError('');
     try {
       await apiRequest('/api/v1/portal/enrollments', { method: 'POST', body: { studentId: String(form.get('studentId')), programId: program.id, batchName: String(form.get('batchName')).trim(), startedAt: start.toISOString(), expectedCompletionAt: expected.toISOString() } });
+      window.dispatchEvent(new Event('iqf:enrollments-changed'));
       setNotice('Student enrollment was saved and the initial program fee was assigned.');
       setDialog(null);
       await reload();

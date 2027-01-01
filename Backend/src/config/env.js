@@ -28,6 +28,7 @@ export function loadEnv() {
     DB_USER: process.env.DB_USER || "root",
     DB_PASSWORD: process.env.DB_PASSWORD || "",
     DB_CONNECTION_LIMIT: Number(process.env.DB_CONNECTION_LIMIT || 5),
+    FILE_STORAGE_DIR: process.env.FILE_STORAGE_DIR || "",
     SESSION_TTL_HOURS: Number(process.env.SESSION_TTL_HOURS || 12),
     SESSION_COOKIE_NAME: process.env.SESSION_COOKIE_NAME || "iqf_session",
     SESSION_COOKIE_SECURE: process.env.SESSION_COOKIE_SECURE === "true",

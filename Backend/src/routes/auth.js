@@ -36,7 +36,7 @@ router.post("/login", async (req, res, next) => {
 
   try {
     const [rows] = await pool.execute(
-      "SELECT id, center_id, email, full_name, role, status, password_hash FROM users WHERE email = ? LIMIT 1",
+      "SELECT id, center_id, student_id, email, full_name, phone, profile_file_key, role, status, password_hash FROM users WHERE email = ? LIMIT 1",
       [email],
     );
     const user = rows[0];
@@ -63,7 +63,7 @@ router.post("/login", async (req, res, next) => {
     return res.status(200).json({
       success: true,
       data: {
-        user: { id: user.id, centerId: user.center_id, email: user.email, fullName: user.full_name, role: user.role },
+        user: { id: user.id, centerId: user.center_id, studentId: user.student_id, email: user.email, fullName: user.full_name, phone: user.phone, profilePhotoUrl: user.profile_file_key ? "/api/v1/portal/profile/photo" : null, role: user.role },
         expiresAt: expiresAt.toISOString(),
       },
     });
@@ -75,7 +75,7 @@ router.post("/login", async (req, res, next) => {
 router.get("/me", requireAuth, (req, res) => {
   return res.status(200).json({
     success: true,
-    data: { user: { id: req.user.id, centerId: req.user.center_id, email: req.user.email, fullName: req.user.full_name, role: req.user.role } },
+    data: { user: { id: req.user.id, centerId: req.user.center_id, studentId: req.user.student_id, email: req.user.email, fullName: req.user.full_name, phone: req.user.phone, profilePhotoUrl: req.user.profile_file_key ? "/api/v1/portal/profile/photo" : null, role: req.user.role } },
   });
 });
 

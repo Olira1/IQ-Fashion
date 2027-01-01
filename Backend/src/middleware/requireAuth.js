@@ -13,7 +13,7 @@ export async function requireAuth(req, res, next) {
   try {
     const tokenHash = createHash("sha256").update(token).digest();
     const [rows] = await pool.execute(
-      `SELECT u.id, u.center_id, u.email, u.full_name, u.role, u.status
+      `SELECT u.id, u.center_id, u.email, u.full_name, u.phone, u.student_id, u.profile_file_key, u.role, u.status
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > UTC_TIMESTAMP(3)
        LIMIT 1`,

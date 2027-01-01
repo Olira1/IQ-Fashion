@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { Router } from "express";
+import express, { Router } from "express";
 import { pool } from "../db/pool.js";
 import { requireAuth, requireRoles } from "../middleware/requireAuth.js";
 import { hashPassword } from "../services/password.js";
 import { writeAuditEvent } from "../services/audit.js";
+import { readProfileImage, removeProfileImage, saveProfileImage } from "../services/profileFileStorage.js";
 
 const router = Router();
 const STAFF = ["system_admin", "admin"];
@@ -77,9 +78,45 @@ router.get("/dashboard", requireRoles(...STAFF, "student"), async (req, res, nex
 
 router.get("/profile", async (req, res, next) => {
   try {
-    const [rows] = await pool.execute("SELECT id, center_id AS centerId, student_id AS studentId, full_name AS fullName, email, phone, role, status, profile_file_key AS profileFileKey FROM users WHERE id = ?", [req.user.id]);
-    return res.json({ success: true, data: rows[0] });
+    const [rows] = await pool.execute("SELECT id, center_id AS centerId, student_id AS studentId, full_name AS fullName, email, phone, gender, role, status, profile_file_key AS profileFileKey FROM users WHERE id = ?", [req.user.id]);
+    const profile = rows[0];
+    return res.json({ success: true, data: { ...profile, profilePhotoUrl: profile.profileFileKey ? "/api/v1/portal/profile/photo" : null, profileFileKey: undefined } });
   } catch (error) { return next(error); }
+});
+
+router.get("/profile/photo", async (req, res, next) => {
+  try {
+    const [[user]] = await pool.execute("SELECT profile_file_key AS fileKey FROM users WHERE id = ?", [req.user.id]);
+    if (!user?.fileKey) return sendError(res, 404, "PROFILE_PHOTO_NOT_FOUND", "No profile photo has been uploaded.");
+    const file = await readProfileImage(user.fileKey);
+    if (!file) return sendError(res, 404, "PROFILE_PHOTO_NOT_FOUND", "The profile photo is unavailable.");
+    res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+    return res.type(file.contentType).send(file.buffer);
+  } catch (error) { return next(error); }
+});
+
+router.put("/profile/photo", express.raw({ type: ["image/webp", "image/png", "image/jpeg"], limit: "3mb" }), async (req, res, next) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return sendError(res, 400, "INVALID_IMAGE", "Choose a WEBP, PNG, or JPEG image.");
+  const connection = await pool.getConnection();
+  let stored;
+  let oldKey;
+  try {
+    const [[user]] = await connection.execute("SELECT profile_file_key AS fileKey FROM users WHERE id = ?", [req.user.id]);
+    if (!user) return sendError(res, 404, "USER_NOT_FOUND", "The account was not found.");
+    oldKey = user.fileKey;
+    stored = await saveProfileImage(req.user.id, req.body);
+    await connection.beginTransaction();
+    await connection.execute("UPDATE users SET profile_file_key = ? WHERE id = ?", [stored.key, req.user.id]);
+    await writeAuditEvent(connection, { actorId: req.user.id, centerId: req.user.center_id, action: "profile.photo_updated", targetType: "user", targetId: req.user.id });
+    await connection.commit();
+    await removeProfileImage(oldKey).catch(() => {});
+    return res.json({ success: true, data: { profilePhotoUrl: "/api/v1/portal/profile/photo" } });
+  } catch (error) {
+    await connection.rollback().catch(() => {});
+    if (stored) await removeProfileImage(stored.key).catch(() => {});
+    if (error.code === "INVALID_IMAGE") return sendError(res, 400, error.code, error.message);
+    return next(error);
+  } finally { connection.release(); }
 });
 
 router.patch("/profile", async (req, res, next) => {
@@ -257,7 +294,7 @@ router.get("/students", requireRoles(...STAFF), async (req, res, next) => {
     if (!(await checkCenter(res, centerId))) return;
     const { limit, offset, page } = pagination(req);
     const search = `%${String(req.query.search || "").trim().slice(0, 100)}%`;
-    const [rows] = await pool.execute("SELECT id, student_id AS studentId, full_name AS fullName, email, phone, status, created_at AS createdAt FROM users WHERE center_id = ? AND role = 'student' AND (full_name LIKE ? OR email LIKE ? OR student_id LIKE ?) ORDER BY created_at DESC LIMIT ? OFFSET ?", [centerId, search, search, search, limit, offset]);
+    const [rows] = await pool.execute("SELECT id, student_id AS studentId, full_name AS fullName, email, phone, gender, status, created_at AS createdAt FROM users WHERE center_id = ? AND role = 'student' AND (full_name LIKE ? OR email LIKE ? OR student_id LIKE ?) ORDER BY created_at DESC LIMIT ? OFFSET ?", [centerId, search, search, search, limit, offset]);
     const [[count]] = await pool.execute("SELECT COUNT(*) AS total FROM users WHERE center_id = ? AND role = 'student' AND (full_name LIKE ? OR email LIKE ? OR student_id LIKE ?)", [centerId, search, search, search]);
     return res.json({ success: true, data: rows, pagination: { page, limit, total: count.total } });
   } catch (error) { return next(error); }
@@ -268,7 +305,7 @@ router.get("/students/:id", requireRoles(...STAFF), async (req, res, next) => {
   const centerId = centerFor(req, req.query.centerId);
   if (!(await checkCenter(res, centerId))) return;
   try {
-    const [rows] = await pool.execute("SELECT id, student_id AS studentId, full_name AS fullName, email, phone, status, created_at AS createdAt FROM users WHERE id = ? AND center_id = ? AND role = 'student'", [req.params.id, centerId]);
+    const [rows] = await pool.execute("SELECT id, student_id AS studentId, full_name AS fullName, email, phone, gender, status, created_at AS createdAt FROM users WHERE id = ? AND center_id = ? AND role = 'student'", [req.params.id, centerId]);
     if (!rows.length) return sendError(res, 404, "STUDENT_NOT_FOUND", "The student was not found in this center.");
     return res.json({ success: true, data: rows[0] });
   } catch (error) { return next(error); }
@@ -281,18 +318,50 @@ router.post("/students", requireRoles(...STAFF), async (req, res, next) => {
   const phone = String(req.body?.phone || "").trim();
   const password = req.body?.password;
   const studentId = req.body?.studentId ? String(req.body.studentId).trim() : null;
+  const gender = req.body?.gender || null;
+  const programId = req.body?.programId ? String(req.body.programId) : null;
+  const batchName = req.body?.batchName ? String(req.body.batchName).trim() : null;
+  const startedAt = req.body?.trainingStartedAt ? new Date(`${req.body.trainingStartedAt}T12:00:00.000Z`) : null;
+  const firstPaymentText = req.body?.firstPaymentEtb === undefined ? "" : String(req.body.firstPaymentEtb).trim();
+  const firstPaymentEtb = firstPaymentText ? Number(firstPaymentText) : 0;
+  const firstPaymentMethod = req.body?.firstPaymentMethod || "cash";
   if (!(await checkCenter(res, centerId))) return;
-  if (!fullName || fullName.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || typeof password !== "string" || password.length < 12 || password.length > 1024 || (studentId && studentId.length > 40) || (phone && phone.length > 40)) return sendError(res, 400, "INVALID_STUDENT", "Provide a valid name, email, and password of at least 12 characters.");
+  if (!fullName || fullName.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || typeof password !== "string" || password.length < 12 || password.length > 1024 || (studentId && studentId.length > 40) || (phone && phone.length > 40) || (gender && !["female", "male", "other", "prefer_not_to_say"].includes(gender))) return sendError(res, 400, "INVALID_STUDENT", "Provide valid student details and an initial password of at least 12 characters.");
+  if (programId && (!validId(programId) || !startedAt || Number.isNaN(startedAt.valueOf()) || (batchName && batchName.length > 100))) return sendError(res, 400, "INVALID_ENROLLMENT", "Provide a valid training program, batch, and start date.");
+  if (!programId && (startedAt || batchName || firstPaymentText)) return sendError(res, 400, "PROGRAM_REQUIRED", "Select a training program before adding a batch, start date, or first payment.");
+  if (!validEtbAmount(firstPaymentEtb, true) || (firstPaymentEtb > 0 && !["cash", "bank_transfer"].includes(firstPaymentMethod))) return sendError(res, 400, "INVALID_PAYMENT", "The optional first payment must be a valid ETB amount and payment method.");
   try {
     const passwordHash = await hashPassword(password);
     const id = randomUUID();
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      await connection.execute("INSERT INTO users (id, center_id, email, password_hash, full_name, phone, role, student_id) VALUES (?, ?, ?, ?, ?, ?, 'student', ?)", [id, centerId, email, passwordHash, fullName, phone || null, studentId]);
+      let program = null;
+      if (programId) {
+        const [[selectedProgram]] = await connection.execute("SELECT id, fee_etb AS feeEtb, duration_months AS durationMonths FROM training_programs WHERE id = ? AND center_id = ? AND status = 'active' FOR UPDATE", [programId, centerId]);
+        if (!selectedProgram) { await connection.rollback(); return sendError(res, 404, "PROGRAM_NOT_FOUND", "The active training program was not found in this center."); }
+        program = selectedProgram;
+        if (firstPaymentEtb > Number(program.feeEtb)) { await connection.rollback(); return sendError(res, 409, "PAYMENT_EXCEEDS_BALANCE", "The first payment cannot exceed the program fee."); }
+      }
+      await connection.execute("INSERT INTO users (id, center_id, email, password_hash, full_name, phone, gender, role, student_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'student', ?)", [id, centerId, email, passwordHash, fullName, phone || null, gender, studentId]);
       await writeAuditEvent(connection, { actorId: req.user.id, centerId, action: "student.created", targetType: "user", targetId: id });
+      let enrollmentId = null;
+      let paymentId = null;
+      if (program) {
+        enrollmentId = randomUUID();
+        const expectedCompletionAt = new Date(startedAt);
+        expectedCompletionAt.setUTCMonth(expectedCompletionAt.getUTCMonth() + Number(program.durationMonths));
+        await connection.execute("INSERT INTO enrollments (id, center_id, student_id, program_id, batch_name, started_at, expected_completion_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'enrolled')", [enrollmentId, centerId, id, program.id, batchName || null, startedAt, expectedCompletionAt]);
+        await connection.execute("INSERT INTO fee_assignments (id, enrollment_id, assigned_amount_etb, created_by) VALUES (?, ?, ?, ?)", [randomUUID(), enrollmentId, program.feeEtb, req.user.id]);
+        await writeAuditEvent(connection, { actorId: req.user.id, centerId, action: "enrollment.created", targetType: "enrollment", targetId: enrollmentId });
+        if (firstPaymentEtb > 0) {
+          paymentId = randomUUID();
+          await connection.execute("INSERT INTO payments (id, enrollment_id, amount_etb, method, recorded_by, paid_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(3))", [paymentId, enrollmentId, firstPaymentEtb, firstPaymentMethod, req.user.id]);
+          await writeAuditEvent(connection, { actorId: req.user.id, centerId, action: "payment.recorded", targetType: "payment", targetId: paymentId, metadata: { enrollmentId, amountEtb: firstPaymentEtb, method: firstPaymentMethod } });
+        }
+      }
       await connection.commit();
-      return res.status(201).json({ success: true, data: { id, studentId, fullName, email, phone, role: "student", status: "active" } });
+      return res.status(201).json({ success: true, data: { id, studentId, fullName, email, phone, gender, role: "student", status: "active", enrollmentId, paymentId } });
     } catch (error) { await connection.rollback().catch(() => {}); if (error.code === "ER_DUP_ENTRY") return sendError(res, 409, "STUDENT_EXISTS", "The email or student ID is already in use."); return next(error); }
     finally { connection.release(); }
   } catch (error) { return next(error); }
@@ -318,6 +387,11 @@ router.patch("/students/:id", requireRoles(...STAFF), async (req, res, next) => 
     const phone = String(req.body.phone).trim();
     if (phone.length > 40) return sendError(res, 400, "INVALID_STUDENT", "Student phone must be 40 characters or fewer.");
     fields.push("phone = ?"); params.push(phone || null);
+  }
+  if (req.body?.gender !== undefined) {
+    const gender = req.body.gender === "" ? null : req.body.gender;
+    if (gender !== null && !["female", "male", "other", "prefer_not_to_say"].includes(gender)) return sendError(res, 400, "INVALID_STUDENT", "Choose a supported gender option.");
+    fields.push("gender = ?"); params.push(gender);
   }
   if (req.body?.studentId !== undefined) {
     const studentId = String(req.body.studentId).trim();

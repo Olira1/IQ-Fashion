@@ -1,12 +1,14 @@
-import { ArrowUpRight, Bell, ChevronDown, CircleHelp, LogOut, Menu, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, CircleHelp, LogOut, Menu, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';
 import { BrandMark } from '../../components/common/BrandMark';
 import { roleHome, roleLabel } from '../../hooks/useRoleRoute';
+import { usePortalFilters } from '../providers/PortalFilterContext';
 
 export default function AppShell() {
   const { user, signOut } = useAuth();
+  const filters = usePortalFilters();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const navigate = useNavigate();
@@ -34,11 +36,11 @@ export default function AppShell() {
     <div className="main-column">
       <header className="topbar">
         <div className="topbar-start"><button className="icon-button mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumb"><span>{roleLabel[user.role]}</span><b>/</b><span className="current">Workspace</span></div></div>
-        <div className="topbar-actions"><button className="help-link"><CircleHelp size={17}/><span>Help center</span></button><button className="icon-button notification-button" aria-label="Notifications"><Bell size={18}/><i/></button><button className="profile-trigger" onClick={() => setProfileOpen(!profileOpen)} aria-expanded={profileOpen}><span className="avatar">{user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><span className="profile-copy"><strong>{user.name}</strong><small>{roleLabel[user.role]}</small></span><ChevronDown size={15}/></button>
+        <div className="topbar-actions">{user.role === 'admin' && <div className="topbar-filters"><label>Year<select aria-label="Filter by Ethiopian year" value={filters.year} onChange={(event) => filters.setYear(event.target.value)}><option value="all">All years</option>{filters.years.map((year) => <option key={year} value={year}>{year} E.C.</option>)}</select></label><label>Batch<select aria-label="Filter by batch" value={filters.batch} onChange={(event) => filters.setBatch(event.target.value)}><option value="all">All batches</option>{filters.batches.map((batch) => <option key={batch} value={batch}>{batch}</option>)}</select></label></div>}<button className="profile-trigger" onClick={() => setProfileOpen(!profileOpen)} aria-expanded={profileOpen}><span className="avatar">{user.profilePhotoUrl ? <img src={user.profilePhotoUrl} alt=""/> : user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><span className="profile-copy"><strong>{user.name}</strong><small>{roleLabel[user.role]}</small></span><ChevronDown size={15}/></button>
           {profileOpen && <div className="profile-menu"><div className="profile-menu-head"><strong>{user.name}</strong><span>{user.email}</span></div><Link to={roleHome[user.role]} onClick={() => setProfileOpen(false)}>Workspace home</Link><button onClick={leave}><LogOut size={15}/> Sign out</button></div>}
         </div>
       </header>
-      <main className="page-content"><div className="demo-banner"><ShieldCheck size={16}/><span><strong>Data connection in progress</strong> · Some portal pages still show sample records.</span></div><Outlet/></main>
+      <main className="page-content"><Outlet/></main>
     </div>
   </div>;
 }
