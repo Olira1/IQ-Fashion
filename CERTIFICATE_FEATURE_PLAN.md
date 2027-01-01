@@ -52,10 +52,12 @@ Use the existing `Frontend/src/assets/images/certificate.png` as the first digit
 
 ### Phase 4: Verification and print review
 
-- Check that the QR opens the matching certificate number and that valid, not-found, and revoked states show correctly.
-- Review the PDF at screen size and print size for name/date placement, QR scanning, image fit, margins, and legibility.
-- Ensure only public verification details are exposed by the QR page; do not put student email, phone, or other private account data in the QR payload.
-- Run frontend lint/build and the relevant backend checks after implementation.
+- **Completed:** generated a PDF from the production service using a sample issued-certificate record. The output was a valid PDF and included the sample student name, `23/04/2019 E.C.` for the sample Gregorian issue date of 2027-01-01, and the scan label.
+- **Completed:** confirmed the QR is built from the current site origin plus `/verify/:certificateNumber`; the public verification page performs a live lookup and branches for issued, revoked, not-found, pending, and lookup-error states.
+- **Completed:** confirmed the QR payload contains only the verification URL and certificate number. Student contact/account fields are not passed to the PDF service.
+- **Completed:** frontend lint and production build pass.
+- **Pending physical review:** QR scanning from a paper print and print-size legibility cannot be confirmed from a screen-generated PDF alone. Review a printed copy when available; the current photograph is low resolution for A4 printing.
+- **Not run:** live verification requests were not sent, to avoid adding sample lookups to the production-style verification event log. The verification route and UI behavior were inspected in code.
 
 ### Phase 5: Replace the background with the clean scan later
 
